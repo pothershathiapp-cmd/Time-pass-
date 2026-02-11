@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Friend</title>
+    
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIkZyaWVuZCIsCiAgInNob3J0X25hbWUiOiAiRnJpZW5kIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMwNzVlNTQiLAogICJ0aGVtZV9jb2xvciI6ICIjMDc1ZTU0IiwKICAiaWNvbnMiOiBbIHsgInNyYyI6ICJodHRwczovL2Nkbi1pY29ucy1wbmcuZmxhdGljb24uY29tLzUxMi8zNjA3LzM2MDcvMzYwNzQ0NC5wbmciLCAic2l6ZXMiOiAiNTEyeDUxMiIsICJ0eXBlIjogImltYWdlL3BuZyIgfSBdCn0=">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: 'Segoe UI', sans-serif; overscroll-behavior: none; }
+        .chat-bg { background: #e5ddd5 url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); }
+        .call-active { height: 110px !important; bottom: 20px !important; border-radius: 30px; margin: 10px; background: #075e54 !important; color: white !important; flex-direction: row !important; padding: 0 25px !important; justify-content: space-between !important; z-index: 9999; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+        .call-active #call-avatar { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <div id="login-scr" class="fixed inset-0 bg-[#075e54] z-[9999] flex flex-col items-center justify-center p-8 text-white">
+        <h1 class="text-7xl font-black italic text-yellow-400 mb-2">Friend</h1>
+        <p class="text-[10px] opacity-60 uppercase tracking-[0.3em] mb-12 text-center font-bold">Secure Real-Time Voice & Chat</p>
+        <input type="text" id="my-id" class="w-full max-w-xs p-5 rounded-3xl text-black text-center font-bold outline-none shadow-2xl mb-6" placeholder="আপনার নাম লিখুন...">
+        <button onclick="startApp()" class="bg-white text-[#075e54] px-16 py-4 rounded-full font-black text-xl shadow-2xl active:scale-95 transition">প্রবেশ করুন</button>
+        <button id="install-pwa" class="hidden mt-6 bg-yellow-400 text-black px-6 py-2 rounded-full font-bold text-xs uppercase shadow-lg">ইন্সটল অ্যাপ</button>
+        <button onclick="adminAccess()" class="mt-20 opacity-20 text-[10px]">ADMIN CONTROL</button>
+    </div>
+
+    <div id="list-scr" class="hidden flex flex-col h-full bg-white">
+        <header class="bg-[#075e54] text-white p-4 flex justify-between items-center shadow-md">
+            <h2 class="font-black text-2xl italic tracking-tighter">Friend</h2>
+            <div class="flex items-center gap-2 bg-black/20 px-3 py-1 rounded-full">
+                <span class="text-[8px] font-black uppercase">Data Sync</span>
+                <div class="w-2 h-2 bg-green-400 rounded-full animate-ping"></div>
+            </div>
+        </header>
+        <div id="users-div" class="flex-1 overflow-y-auto"></div>
+    </div>
+
+    <div id="sos-bubble" onclick="openSOS()" class="hidden fixed bottom-24 right-6 w-14 h-14 bg-red-600 rounded-full flex items-center justify-center text-white shadow-2xl z-[1000] animate-bounce border-2 border-white">🆘</div>
+
+    <div id="sos-scr" class="fixed inset-0 z-[8000] bg-white hidden flex flex-col">
+        <div class="bg-red-600 text-white p-4 flex items-center gap-4 shadow-lg">
+            <button onclick="closeSOS()" class="text-2xl font-bold">←</button>
+            <p class="font-bold italic">Admin Support & Payment</p>
+        </div>
+        <div id="sos-chat" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 chat-bg"></div>
+        <div id="qr-area" class="p-4 bg-yellow-50 border-t hidden text-center">
+            <p class="text-[10px] font-black text-red-600 mb-2 uppercase">নিচের QR স্ক্যান করে টাকা পাঠিয়ে স্ক্রিনশট দিন</p>
+            <img id="qr-img-tag" class="w-48 h-48 mx-auto border-4 border-white shadow-lg rounded-xl">
+        </div>
+        <div class="p-3 bg-gray-100 flex items-center gap-3 border-t">
+            <label class="p-3 bg-white rounded-full shadow-md cursor-pointer active:scale-75"><input type="file" id="proof-input" class="hidden" accept="image/*" onchange="upScreenshot()">📷</label>
+            <input type="text" id="sos-msg" class="flex-1 p-3 rounded-full border outline-none text-sm" placeholder="মেসেজ লিখুন...">
+            <button onclick="sendSOS()" class="bg-red-600 text-white px-6 py-3 rounded-full font-bold shadow-lg">➤</button>
+        </div>
+    </div>
+
+    <div id="chat-scr" class="fixed inset-0 z-[500] flex flex-col hidden chat-bg">
+        <header class="bg-[#075e54] text-white p-3 flex items-center gap-4 shadow-lg shrink-0">
+            <button onclick="exitChat()" class="text-2xl">←</button>
+            <div class="flex-1">
+                <p id="target-name" class="font-bold text-lg leading-none"></p>
+                <p id="target-status" class="text-[9px] font-bold opacity-70 uppercase mt-1">Checking...</p>
+            </div>
+            <button onclick="callVerify()" class="p-3 bg-white/10 rounded-full active:scale-75 transition">📞</button>
+        </header>
+        <div id="chat-box" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2"></div>
+        <div id="typing-tag" class="hidden px-5 py-1 text-[9px] font-bold italic text-gray-500 bg-white/70">টাইপ করছে...</div>
+        <footer class="p-2 bg-[#f0f2f5] flex items-center gap-2 border-t shrink-0">
+            <label class="p-2 cursor-pointer active:scale-75 transition"><input type="file" id="file-up" class="hidden" accept="image/*,video/*" onchange="sendMedia()">📎</label>
+            <input type="text" id="chat-input" class="flex-1 p-3 rounded-full bg-white outline-none text-sm shadow-sm" placeholder="মেসেজ লিখুন..." oninput="isTyping()">
+            <button onclick="sendChat()" class="bg-[#075e54] text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg active:scale-90 transition">➤</button>
+        </footer>
+    </div>
+
+    <div id="call-scr" class="fixed inset-0 bg-[#075e54] z-[9000] hidden flex flex-col items-center justify-center text-white transition-all duration-500">
+        <div id="call-avatar" class="w-32 h-32 bg-white/10 rounded-full flex items-center justify-center animate-pulse mb-8 border-2 border-white/20 text-5xl font-black text-yellow-400 italic shadow-2xl">F</div>
+        <h1 id="remote-user" class="text-3xl font-black mb-1 uppercase tracking-tighter">User</h1>
+        <h2 id="call-timer-label" class="text-xs opacity-60 mb-12 tracking-widest uppercase font-bold italic">Establishing Secure Line...</h2>
+        <div class="flex gap-10 items-center">
+            <button onclick="toggleMic()" id="mic-btn" class="bg-white/10 w-16 h-16 rounded-full flex items-center justify-center text-2xl border border-white/20 active:bg-red-500 transition">🎤</button>
+            <button id="accept-btn" class="bg-green-500 w-24 h-24 rounded-full hidden items-center justify-center text-4xl shadow-2xl animate-bounce">✔</button>
+            <button onclick="terminateCall()" class="bg-red-500 w-20 h-20 rounded-full flex items-center justify-center text-3xl shadow-2xl active:scale-75 transition">✖</button>
+        </div>
+        <audio id="call-ring" loop src="https://www.soundjay.com/phone/telephone-ring-03a.mp3"></audio>
+        <audio id="remote-audio-tag" autoplay playsinline></audio>
+    </div>
+
+    <div id="admin-panel" class="fixed inset-0 bg-white z-[9999] hidden flex flex-col">
+        <header class="bg-black text-white p-5 flex justify-between shadow-xl">
+            <h2 class="font-black italic text-yellow-400 tracking-widest uppercase">Admin Master</h2>
+            <button onclick="this.parentElement.parentElement.classList.add('hidden')" class="text-2xl font-bold">✖</button>
+        </header>
+        <div class="p-4 bg-gray-50 border-b flex flex-col gap-2 shadow-inner">
+            <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest">Update Payment QR Code:</p>
+            <input type="file" onchange="uploadAdminQR(this)" class="text-[10px] file:bg-black file:text-white file:rounded file:px-2">
+        </div>
+        <div class="flex border-b font-black text-[10px] uppercase bg-gray-100">
+            <button onclick="tab('u')" id="tab-u" class="flex-1 p-4 bg-gray-200 border-r border-black/10">ইউজার কন্ট্রোল</button>
+            <button onclick="tab('s')" id="tab-s" class="flex-1 p-4">সাপোর্ট ও প্রুফ</button>
+        </div>
+        <div id="adm-user-list" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+        <div id="adm-sos-list" class="flex-1 overflow-y-auto p-4 space-y-3 hidden"></div>
+    </div>
+
+    <script>
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let myName = "", partner = "", pc, localStream, typeTimer, micOn = true;
+        const rtcConf = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }] };
+
+        function startApp() {
+            myName = document.getElementById('my-id').value.trim();
+            if(!myName) return;
+            db.ref('users/' + myName).update({ name: myName, online: true, plan: 'free', last: Date.now(), freeSecs: 0 });
+            db.ref('users/' + myName + '/online').onDisconnect().set(false);
+            
+            document.getElementById('login-scr').style.display = 'none';
+            document.getElementById('list-scr').classList.remove('hidden');
+            document.getElementById('sos-bubble').classList.remove('hidden');
+            fetchUsers();
+            listenInbound();
+        }
+
+        function fetchUsers() {
+            db.ref('users').on('value', snap => {
+                const div = document.getElementById('users-div'); div.innerHTML = "";
+                snap.forEach(u => {
+                    if(u.key === myName) return;
+                    const d = u.val();
+                    const card = document.createElement('div');
+                    card.className = "p-5 border-b flex items-center gap-4 active:bg-gray-50 transition";
+                    card.innerHTML = `<div class="w-14 h-14 bg-[#075e54] text-white rounded-full flex items-center justify-center font-black text-xl shadow-md border-2 border-gray-100">${d.name[0]}</div> 
+                        <div class="flex-1"><p class="font-bold text-gray-800 text-lg">${d.name}</p><p class="text-[9px] ${d.online ? 'text-green-500' : 'text-gray-400'} font-black uppercase tracking-widest">${d.online ? 'Online' : 'Offline'}</p></div>`;
+                    card.onclick = () => openChat(d.name);
+                    div.appendChild(card);
+                });
+            });
+        }
+
+        // --- Real-Time Chat System ---
+        function openChat(u) {
+            partner = u; document.getElementById('chat-scr').classList.remove('hidden');
+            document.getElementById('target-name').innerText = u;
+            const room = [myName, partner].sort().join("_");
+            
+            db.ref('users/' + partner).on('value', s => {
+                const d = s.val();
+                document.getElementById('target-status').innerText = d.typing === myName ? "টাইপ করছে..." : (d.online ? "Online" : "Offline");
+                document.getElementById('target-status').className = `text-[9px] font-black uppercase mt-1 ${d.online || d.typing ? 'text-green-500' : 'text-gray-400'}`;
+            });
+
+            db.ref('chats/' + room).off();
+            db.ref('chats/' + room).on('value', snap => {
+                const box = document.getElementById('chat-box'); box.innerHTML = "";
+                snap.forEach(s => {
+                    const d = s.val(); const isMe = d.from === myName;
+                    if(!isMe && !d.read) db.ref(`chats/${room}/${s.key}`).update({ read: true });
+                    const m = document.createElement('div');
+                    m.className = isMe ? "self-end bg-[#dcf8c6] p-3 rounded-2xl text-sm max-w-[85%] shadow-sm border-b border-gray-300" : "self-start bg-white p-3 rounded-2xl text-sm max-w-[85%] shadow-sm border-b border-gray-200";
+                    let tick = isMe ? `<span class="ml-2 text-[10px] ${d.read ? 'text-blue-500' : 'text-gray-400'} font-black">✔✔</span>` : "";
+                    
+                    if(d.type === 'text') m.innerHTML = `<p class="leading-relaxed">${d.msg} ${tick}</p>`;
+                    else if(d.type === 'img') m.innerHTML = `<img src="${d.msg}" class="rounded-xl w-full mb-1 shadow-inner"> ${tick}`;
+                    else m.innerHTML = `<video src="${d.msg}" controls class="rounded-xl w-full mb-1"></video> ${tick}`;
+                    box.appendChild(m);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        function sendChat() {
+            const v = document.getElementById('chat-input').value.trim(); if(!v) return;
+            const room = [myName, partner].sort().join("_");
+            db.ref('chats/' + room).push({ from: myName, msg: v, type: 'text', read: false, ts: Date.now() });
+            document.getElementById('chat-input').value = "";
+        }
+
+        function sendMedia() {
+            const f = document.getElementById('file-up').files[0];
+            const r = new FileReader();
+            r.onload = e => {
+                const room = [myName, partner].sort().join("_");
+                const type = f.type.includes('image') ? 'img' : 'vid';
+                db.ref('chats/' + room).push({ from: myName, msg: e.target.result, type: type, read: false, ts: Date.now() });
+            };
+            r.readAsDataURL(f);
+        }
+
+        function isTyping() {
+            db.ref('users/' + myName).update({ typing: partner });
+            clearTimeout(typeTimer);
+            typeTimer = setTimeout(() => db.ref('users/' + myName).update({ typing: false }), 2000);
+        }
+
+        // --- Voice Call Engine (Fixed Connection & Audio) ---
+        async function callVerify() {
+            const s = await db.ref('users/' + myName).get();
+            if(s.val().plan === 'active' || (s.val().freeSecs || 0) < 300) initiateCall();
+            else alert("আপনার ৫ মিনিট ফ্রি ট্রায়াল শেষ। দয়া করে পেমেন্ট করে একটি স্ক্রিনশট দিন।");
+        }
+
+        async function initiateCall() {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+            document.getElementById('call-scr').classList.remove('hidden');
+            document.getElementById('remote-user').innerText = partner;
+            
+            pc = new RTCPeerConnection(rtcConf);
+            localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+            
+            pc.onicecandidate = e => e.candidate && db.ref(`signal/${partner}/ice`).push(e.candidate.toJSON());
+            pc.ontrack = e => {
+                document.getElementById('remote-audio-tag').srcObject = e.streams[0];
+                document.getElementById('call-timer-label').innerText = "LIVE (কথা বলুন)";
+            };
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            db.ref('signal/' + partner).set({ from: myName, offer: offer, status: 'ringing' });
+
+            db.ref(`signal/${myName}/answer`).on('value', async s => {
+                if(s.val()) {
+                    await pc.setRemoteDescription(new RTCSessionDescription(s.val()));
+                    document.getElementById('call-scr').classList.add('call-active');
+                }
+            });
+            db.ref(`signal/${myName}/ice`).on('child_added', s => s.val() && pc.addIceCandidate(new RTCIceCandidate(s.val())));
+        }
+
+        function listenInbound() {
+            db.ref('signal/' + myName).on('value', async s => {
+                const c = s.val();
+                if(c && c.status === 'ringing') {
+                    document.getElementById('call-ring').play();
+                    document.getElementById('call-scr').classList.remove('hidden');
+                    document.getElementById('remote-user').innerText = c.from;
+                    document.getElementById('accept-btn').classList.remove('hidden');
+                    document.getElementById('accept-btn').onclick = async () => {
+                        document.getElementById('call-ring').pause();
+                        document.getElementById('accept-btn').classList.add('hidden');
+                        document.getElementById('call-scr').classList.add('call-active');
+                        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        pc = new RTCPeerConnection(rtcConf);
+                        localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+                        pc.onicecandidate = e => e.candidate && db.ref(`signal/${c.from}/ice`).push(e.candidate.toJSON());
+                        pc.ontrack = e => document.getElementById('remote-audio-tag').srcObject = e.streams[0];
+                        await pc.setRemoteDescription(new RTCSessionDescription(c.offer));
+                        const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+                        db.ref(`signal/${c.from}/answer`).set(a);
+                        db.ref(`signal/${myName}/ice`).on('child_added', s => s.val() && pc.addIceCandidate(new RTCIceCandidate(s.val())));
+                    };
+                } else if(!c) terminateCall();
+            });
+        }
+
+        function terminateCall() {
+            db.ref('signal/' + myName).remove();
+            db.ref('signal/' + partner).remove();
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            document.getElementById('call-scr').classList.add('hidden');
+            document.getElementById('call-scr').classList.remove('call-active');
+            document.getElementById('call-ring').pause();
+        }
+
+        // --- Admin & SOS System ---
+        function openSOS() {
+            document.getElementById('sos-scr').classList.remove('hidden');
+            db.ref('admin/qr').on('value', s => {
+                if(s.val()) { document.getElementById('qr-img-tag').src = s.val(); document.getElementById('qr-area').classList.remove('hidden'); }
+            });
+            listenSOS(myName);
+        }
+        function sendSOS() {
+            const v = document.getElementById('sos-msg').value; if(!v) return;
+            db.ref('sos/' + myName).push({ from: myName, msg: v, type: 'text' });
+            document.getElementById('sos-msg').value = "";
+        }
+        function upScreenshot() {
+            const f = document.getElementById('proof-input').files[0];
+            const r = new FileReader(); r.onload = e => db.ref('sos/' + myName).push({ from: myName, msg: e.target.result, type: 'img' });
+            r.readAsDataURL(f); alert("স্ক্রিনশট পাঠানো হয়েছে!");
+        }
+        function listenSOS(u) {
+            db.ref('sos/' + u).on('value', snap => {
+                const box = document.getElementById('sos-chat'); box.innerHTML = "";
+                snap.forEach(s => {
+                    const d = s.val(); const m = document.createElement('div');
+                    m.className = d.from === 'ADMIN' ? "self-start bg-white p-3 rounded-2xl text-xs shadow-sm border" : "self-end bg-red-100 p-3 rounded-2xl text-xs shadow-sm";
+                    if(d.type === 'text') m.innerText = d.msg; else m.innerHTML = `<img src="${d.msg}" class="w-48 rounded-xl">`;
+                    box.appendChild(m);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        // --- Master Admin Controls ---
+        function adminAccess() { if(prompt("Security Key:") === "787648255") { document.getElementById('admin-panel').classList.remove('hidden'); loadAdminUsers(); } }
+        function uploadAdminQR(input) {
+            const r = new FileReader(); r.onload = e => db.ref('admin/qr').set(e.target.result);
+            r.readAsDataURL(input.files[0]); alert("QR Updated!");
+        }
+        function loadAdminUsers() {
+            db.ref('users').on('value', snap => {
+                const div = document.getElementById('adm-user-list'); div.innerHTML = "";
+                snap.forEach(u => {
+                    const d = u.val(); const c = document.createElement('div');
+                    c.className = "p-4 bg-gray-50 border rounded-2xl flex justify-between items-center shadow-sm";
+                    c.innerHTML = `<div><p class="font-black text-xs uppercase">${u.key}</p><p class="text-[9px]">Status: ${d.plan}</p></div>
+                        <div class="flex gap-2"><button onclick="setPlan('${u.key}','active')" class="bg-green-600 text-white p-2 rounded-lg text-[8px] font-bold">ACTIVATE</button>
+                        <button onclick="setPlan('${u.key}','free')" class="bg-red-600 text-white p-2 rounded-lg text-[8px] font-bold">BLOCK</button></div>`;
+                    div.appendChild(c);
+                });
+            });
+        }
+        function tab(t) {
+            document.getElementById('adm-user-list').classList.toggle('hidden', t !== 'u');
+            document.getElementById('adm-sos-list').classList.toggle('hidden', t !== 's');
+            if(t === 's') loadAdminSOS();
+            document.getElementById('tab-u').classList.toggle('bg-gray-200', t === 'u');
+            document.getElementById('tab-s').classList.toggle('bg-gray-200', t === 's');
+        }
+        function loadAdminSOS() {
+            db.ref('sos').on('value', snap => {
+                const div = document.getElementById('adm-sos-list'); div.innerHTML = "";
+                snap.forEach(s => {
+                    const c = document.createElement('div'); c.className = "p-3 bg-blue-50 border border-blue-100 rounded-xl flex justify-between items-center";
+                    c.innerHTML = `<span class="text-xs font-bold uppercase">${s.key}</span><button onclick="replySOS('${s.key}')" class="text-blue-600 font-black text-[9px]">REPLY / VIEW</button>`;
+                    div.appendChild(c);
+                });
+            });
+        }
+        function replySOS(u) { const m = prompt("Reply to " + u); if(m) db.ref('sos/' + u).push({ from: 'ADMIN', msg: m, type: 'text' }); }
+        function setPlan(u, p) { db.ref('users/' + u).update({ plan: p }); alert(u + " updated to " + p); }
+        
+        // Misc
+        function toggleMic() { micOn = !micOn; localStream.getAudioTracks()[0].enabled = micOn; document.getElementById('mic-btn').classList.toggle('bg-red-500', !micOn); }
+        function exitChat() { document.getElementById('chat-scr').classList.add('hidden'); }
+        function closeSOS() { document.getElementById('sos-scr').classList.add('hidden'); }
+        
+        let dp; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; document.getElementById('install-pwa').classList.remove('hidden'); });
+        document.getElementById('install-pwa').onclick = () => dp.prompt();
+    </script>
+</body>
+</html>
